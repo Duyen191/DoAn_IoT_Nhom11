@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giám Sát & Điều Tốc Quạt CNC | HUIT N11</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+      --green: #16a34a;
+      --green-hover: #15803d;
+      --green-light: #f0fdf4;
+      --green-border: #bbf7d0;
+      --danger: #dc2626;
+      --danger-light: #fef2f2;
+      --danger-border: #fecaca;
+      --blue: #0284c7;
+      --blue-light: #f0f9ff;
+      --blue-border: #bae6fd;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font);
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 1050px;
+      margin: 0 auto;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--green);
+      border-radius: 8px;
+      padding: 12px 18px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .header-left h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .header-left p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-sub);
+    }
+
+    .badge-btn {
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .badge-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .badge-btn:active { transform: scale(0.97); }
+
+    .badge-online { background: var(--green-light); color: var(--green); border-color: var(--green-border); }
+    .badge-danger { background: var(--danger-light); color: var(--danger); border-color: var(--danger-border); }
+
+    .pulse {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* GRID */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+      transition: border-color 0.2s ease;
+    }
+
+    .card.alarm-active {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    .card-head {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .value-large {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+
+    .value-unit {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .card-desc {
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    /* Sub metrics */
+    .sub-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 11px;
+    }
+    .sub-item {
+      background: #f8fafc;
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .sub-lbl { font-size: 10px; color: var(--text-muted); }
+    .sub-val { font-weight: 600; color: var(--text-main); }
+
+    /* Progress PWM */
+    .bar-bg {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+
+    .bar-fill.danger {
+      background: var(--danger);
+    }
+
+    /* Fan */
+    .fan-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 60px;
+    }
+
+    .fan-svg {
+      width: 52px;
+      height: 52px;
+      animation: spin 1s linear infinite;
+      animation-play-state: paused;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Controls */
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    button.btn-act {
+      flex: 1;
+      min-width: 90px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-sub);
+      transition: all 0.15s ease;
+    }
+
+    button.btn-act:active { transform: scale(0.98); }
+
+    .btn-boost { background: var(--green-light); color: var(--green); border-color: var(--green-border); }
+    .btn-boost:hover { background: var(--green); color: #ffffff; }
+    .btn-boost.active-mode { background: var(--green); color: #ffffff; }
+
+    .btn-auto { background: #ffffff; color: var(--text-main); border-color: #cbd5e1; }
+    .btn-auto:hover { background: #f8fafc; border-color: var(--green); color: var(--green); }
+    .btn-auto.active-mode { background: var(--green-light); color: var(--green); border-color: var(--green-border); }
+
+    .btn-demo { background: var(--blue-light); color: var(--blue); border-color: var(--blue-border); }
+    .btn-demo:hover { background: var(--blue); color: #ffffff; }
+
+    .msg-box {
+      margin-top: 8px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+    }
+
+    .note-box {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 8px;
+      background: var(--green-light);
+      padding: 6px 8px;
+      border-radius: 5px;
+      border-left: 3px solid var(--green);
+    }
+
+    /* Slider & Presets */
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+
+    .temp-big {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--green);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+
+    .checkbox-item {
+      margin-top: 8px;
+      padding: 6px 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .presets-wrap {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .btn-preset {
+      padding: 3px 6px;
+      font-size: 10.5px;
+      font-weight: 500;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-preset:hover {
+      background: var(--green-light);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* Chart */
+    .chart-wrap { width: 100%; height: 135px; }
+    svg.chart-line { width: 100%; height: 100%; background: #ffffff; border-radius: 6px; border: 1px solid #f1f5f9; }
+
+    /* Waveform canvas */
+    .wave-wrap {
+      margin-top: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+    }
+    canvas {
+      width: 100%;
+      height: 32px;
+      display: block;
+    }
+
+    /* Logs */
+    .log-container { max-height: 110px; overflow-y: auto; font-size: 11px; }
+    .log-item { padding: 3px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+
+    .tag { padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; display: inline-block; }
+    .tag-danger { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); }
+    .tag-green { background: var(--green-light); color: var(--green); border: 1px solid var(--green-border); }
+    .tag-blue { background: var(--blue-light); color: var(--blue); border: 1px solid var(--blue-border); }
+
+    pre.json-view {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px;
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      color: #334155;
+      overflow-x: auto;
+      margin-top: 6px;
+      max-height: 95px;
+    }
+
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    table.data-table th, table.data-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+    table.data-table th { background: #f8fafc; color: var(--text-muted); font-weight: 600; }
+
+    footer {
+      text-align: center;
+      padding: 12px 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      margin-top: 12px;
+    }
+
+    @media (max-width: 768px) {
+      body { padding: 10px; }
+      header { flex-direction: column; align-items: flex-start; }
+      .status-group { width: 100%; justify-content: flex-start; }
+      .grid-4, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- HEADER TINH GỌN -->
+  <header>
+    <div class="header-left">
+      <h1>Giám Sát & Điều Tốc Quạt CNC</h1>
+      <p>HUIT · Khoa CNTT · Nhóm N11 (Đề tài 34)</p>
+    </div>
+    <div class="status-group">
+      <span class="badge badge-online">
+        <span class="pulse"></span> <span>Online</span>
+      </span>
+      <button id="btnAlarmSound" class="badge badge-btn" onclick="toggleSound()" title="Bật/Tắt còi báo động">
+        <span id="soundIcon">🔊</span> <span id="soundText">Còi</span>
+      </button>
+      <button class="badge badge-btn" onclick="testAlarm()" title="Thử còi 2 giây">
+        <span>🚨</span> <span>Test</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 4 THẺ CHỈ SỐ -->
+  <div class="grid-4">
+    <!-- Thẻ 1: Nhiệt độ -->
+    <div class="card" id="cardTemp">
+      <div class="card-head">
+        <span>Nhiệt độ</span>
+        <span id="tempTag" class="tag tag-green">Bình thường</span>
+      </div>
+      <div class="value-large">
+        <span id="tempVal">30.00</span><span class="value-unit">°C</span>
+      </div>
+      <div class="card-desc" id="tempDesc">DS18B20 OneWire</div>
+
+      <div class="sub-row">
+        <div class="sub-item">
+          <div class="sub-lbl">Sức khỏe</div>
+          <div class="sub-val" id="healthVal" style="color: var(--green);">99% Tối ưu</div>
+        </div>
+        <div class="sub-item">
+          <div class="sub-lbl">Tải nhiệt</div>
+          <div class="sub-val" id="stressVal">Thấp</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thẻ 2: PWM & Tiết kiệm điện -->
+    <div class="card">
+      <div class="card-head">
+        <span>Tốc độ quạt</span>
+        <span id="pwmText" style="font-size: 11px; font-weight: 600; color: var(--green);">0%</span>
+      </div>
+      <div class="value-large">
+        <span id="pwmVal">0</span><span class="value-unit">%</span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" id="pwmBar"></div>
+      </div>
+
+      <div class="sub-row">
+        <div class="sub-item">
+          <div class="sub-lbl">Tiết kiệm</div>
+          <div class="sub-val" id="ecoVal" style="color: var(--green);">100%</div>
+        </div>
+        <div class="sub-item">
+          <div class="sub-lbl">Điện áp</div>
+          <div class="sub-val" id="voltVal">0.0V</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thẻ 3: Quạt ảo -->
+    <div class="card">
+      <div class="card-head">
+        <span>Quạt ảo</span>
+        <span id="fanLabel" style="font-size: 10px; color: var(--text-muted);">Dừng</span>
+      </div>
+      <div class="fan-area">
+        <svg class="fan-svg" id="fanSvg" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <g fill="#16a34a">
+            <path d="M50 50 Q20 6 48 8 Q69 9 50 50"/>
+            <path d="M50 50 Q94 20 92 48 Q91 69 50 50"/>
+            <path d="M50 50 Q80 94 52 92 Q31 91 50 50"/>
+            <path d="M50 50 Q6 80 8 52 Q9 31 50 50"/>
+            <circle cx="50" cy="50" r="8" fill="#ffffff" stroke="#16a34a" stroke-width="3"/>
+          </g>
+        </svg>
+      </div>
+      <div class="card-desc" style="text-align: center; margin-top: 2px;" id="fanStatusSub">Động cơ BLDC</div>
+    </div>
+
+    <!-- Thẻ 4: Chế độ -->
+    <div class="card">
+      <div class="card-head">
+        <span>Chế độ</span>
+        <span id="uptimeVal" style="font-size: 10px; color: var(--text-muted);">Uptime: 0s</span>
+      </div>
+      <div class="value-large" style="font-size: 20px; color: var(--green); margin-top: 4px;" id="modeVal">
+        TỰ ĐỘNG
+      </div>
+      <div class="card-desc" id="modeDesc">Theo cảm biến</div>
+      <div style="margin-top: 10px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+        <span>Còi báo:</span>
+        <span id="alarmAudioIndicator" style="font-weight: 600; color: var(--green);">Sẵn sàng</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- HÀNG 2: ĐIỀU KHIỂN & BIỂU ĐỒ -->
+  <div class="grid-2">
+    <!-- KHỐI ĐIỀU KHIỂN -->
+    <div class="card">
+      <div class="card-head">
+        <span>Điều khiển & Giả lập</span>
+        <span id="activeModeBadge" class="tag tag-green">Tự Động</span>
+      </div>
+
+      <div class="slider-row">
+        <label for="tempInput" style="font-size: 11px; color: var(--text-muted);">Nhiệt độ T:</label>
+        <span class="temp-big" id="tempDisplay">30.0 °C</span>
+      </div>
+      <input type="range" id="tempInput" min="-40" max="125" step="0.5" value="30">
+
+      <label class="checkbox-item">
+        <input type="checkbox" id="faultCheck" style="width: 14px; height: 14px; accent-color: var(--danger);">
+        <span><strong>Lỗi cảm biến (FAULT 100%)</strong></span>
+      </label>
+
+      <div class="presets-wrap">
+        <button class="btn-preset" onclick="setPreset(30, false)">30°</button>
+        <button class="btn-preset" onclick="setPreset(38, false)">38°</button>
+        <button class="btn-preset" onclick="setPreset(48, false)">48°</button>
+        <button class="btn-preset" onclick="setPreset(58, false)">58°</button>
+        <button class="btn-preset" onclick="setPreset(66, false)">66°</button>
+        <button class="btn-preset" onclick="setPreset(72, false)" style="color: var(--danger); font-weight: bold;">72° HOT</button>
+        <button class="btn-preset" onclick="setPreset(68, false)">68°</button>
+        <button class="btn-preset" onclick="setPreset(64, false)">64°</button>
+        <button class="btn-preset" onclick="setPreset(30, true)" style="color: #b91c1c;">Lỗi</button>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnBoost" class="btn-act btn-boost" onclick="triggerBoost()">Boost 30s</button>
+        <button id="btnAuto" class="btn-act btn-auto active-mode" onclick="triggerAuto()">Tự Động</button>
+        <button id="btnDemo" class="btn-act btn-demo" onclick="runAutoDemo()">▶ Demo</button>
+      </div>
+
+      <div class="msg-box" id="feedbackBox">
+        <strong>Trạng thái:</strong> <span id="feedbackText">Sẵn sàng nhận lệnh.</span>
+      </div>
+
+      <div class="note-box">
+        <strong>Trễ quá nhiệt:</strong> Bật còi khi &ge; 70°C; tắt khi hạ &le; 65°C.
+      </div>
+    </div>
+
+    <!-- KHỐI BIỂU ĐỒ -->
+    <div class="card">
+      <div class="card-head">
+        <span>Lịch sử nhiệt độ (60 mẫu)</span>
+        <span style="font-size: 10px; color: var(--danger);">--- 70°C</span>
+      </div>
+      <div class="chart-wrap">
+        <svg class="chart-line" id="chartSvg" viewBox="0 0 500 160">
+          <line x1="0" y1="140" x2="500" y2="140" stroke="#f1f5f9" stroke-dasharray="2,2" />
+          <line x1="0" y1="100" x2="500" y2="100" stroke="#f1f5f9" stroke-dasharray="2,2" />
+          <line x1="0" y1="60"  x2="500" y2="60"  stroke="#f1f5f9" stroke-dasharray="2,2" />
+          <line x1="0" y1="20"  x2="500" y2="20"  stroke="#f1f5f9" stroke-dasharray="2,2" />
+          <line x1="0" y1="48" x2="500" y2="48" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.8" />
+          <text x="6" y="136" fill="#94a3b8" font-size="10">10°C</text>
+          <text x="6" y="96"  fill="#94a3b8" font-size="10">40°C</text>
+          <text x="6" y="56"  fill="#dc2626" font-size="10">70°C</text>
+          <text x="6" y="18"  fill="#94a3b8" font-size="10">100°C</text>
+          <polyline id="chartPolyline" points="" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="wave-wrap">
+        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 2px; display: flex; justify-content: space-between;">
+          <span>Xung PWM</span>
+          <span id="dutyText">Duty: 0%</span>
+        </div>
+        <canvas id="waveCanvas" width="400" height="32"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- HÀNG 3: NHẬT KÝ & QUY TẮC -->
+  <div class="grid-2">
+    <!-- KHỐI NHẬT KÝ -->
+    <div class="card">
+      <div class="card-head">
+        <span>Nhật ký sự kiện</span>
+        <div style="display: flex; gap: 4px; align-items: center;">
+          <button class="btn-preset" onclick="exportCsv()" style="font-weight: 600; color: var(--green);">📥 CSV</button>
+          <span id="logCount" class="tag tag-green">0</span>
+        </div>
+      </div>
+      <div class="log-container" id="logList">
+        <div style="color: var(--text-muted); font-style: italic; padding: 4px 0;">Chưa ghi nhận sự kiện.</div>
+      </div>
+
+      <div style="margin-top: 8px;">
+        <div style="font-size: 10px; color: var(--text-muted);">Telemetry JSON:</div>
+        <pre class="json-view" id="jsonOutput"></pre>
+      </div>
+    </div>
+
+    <!-- KHỐI BẢNG QUY TẮC -->
+    <div class="card">
+      <div class="card-head">
+        <span>Quy tắc điều tốc</span>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Nhiệt độ</th>
+            <th>PWM</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Dưới 35°C</td><td><strong>0%</strong></td><td>Dừng quạt</td></tr>
+          <tr><td>35°C – 45°C</td><td><strong>30%</strong></td><td>Cấp 1</td></tr>
+          <tr><td>45°C – 55°C</td><td><strong>60%</strong></td><td>Cấp 2</td></tr>
+          <tr><td>55°C – 65°C</td><td><strong>85%</strong></td><td>Cấp 3</td></tr>
+          <tr><td>&ge; 65°C</td><td><strong>100%</strong></td><td>Tối đa</td></tr>
+          <tr style="color: var(--danger); background: #fef2f2;"><td>&ge; 70°C (Hot)</td><td><strong>100%</strong></td><td>Còi hú; tắt khi &le; 65°C</td></tr>
+          <tr style="color: #b91c1c; background: #fee2e2;"><td>Lỗi cảm biến</td><td><strong>100%</strong></td><td>Fail-safe</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    HUIT · Khoa CNTT · Nhóm N11 (Đề tài 34)
+  </footer>
+</div>
+
+<!-- JAVASCRIPT HỆ THỐNG -->
+<script>
+  let wasHot = false;
+  let boostUntil = 0;
+  let uptime = 0;
+  let soundEnabled = true;
+  let isAlarmPlaying = false;
+  let demoTimer = null;
+  const history = [];
+  const events = [];
+
+  const $ = id => document.getElementById(id);
+
+  // 1. ÂM THANH CÒI BÁO ĐỘNG
+  let audioCtx = null;
+  let alarmOsc = null;
+  let alarmGain = null;
+  let sirenInterval = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function toggleSound() {
+    initAudio();
+    soundEnabled = !soundEnabled;
+    $('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+    $('soundText').textContent = soundEnabled ? 'Còi' : 'Tắt';
+    $('btnAlarmSound').style.borderColor = soundEnabled ? 'var(--border)' : 'var(--danger)';
+    if (!soundEnabled) stopAlarmSound();
+    else if (wasHot || $('faultCheck').checked) startAlarmSound();
+  }
+
+  function startAlarmSound() {
+    if (!soundEnabled || isAlarmPlaying) return;
+    initAudio();
+    try {
+      isAlarmPlaying = true;
+      alarmOsc = audioCtx.createOscillator();
+      alarmGain = audioCtx.createGain();
+      alarmOsc.type = 'sawtooth';
+      alarmGain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      alarmOsc.connect(alarmGain);
+      alarmGain.connect(audioCtx.destination);
+      alarmOsc.start();
+
+      let toggle = false;
+      sirenInterval = setInterval(() => {
+        if (!isAlarmPlaying || !alarmOsc) return;
+        toggle = !toggle;
+        alarmOsc.frequency.setValueAtTime(toggle ? 960 : 720, audioCtx.currentTime);
+      }, 250);
+
+      $('alarmAudioIndicator').textContent = 'Đang hú';
+      $('alarmAudioIndicator').style.color = 'var(--danger)';
+    } catch (e) {}
+  }
+
+  function stopAlarmSound() {
+    if (!isAlarmPlaying) return;
+    isAlarmPlaying = false;
+    if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+    if (alarmOsc) {
+      try { alarmOsc.stop(); alarmOsc.disconnect(); } catch (e) {}
+      alarmOsc = null;
+    }
+    $('alarmAudioIndicator').textContent = soundEnabled ? 'Sẵn sàng' : 'Tắt tiếng';
+    $('alarmAudioIndicator').style.color = soundEnabled ? 'var(--green)' : 'var(--text-muted)';
+  }
+
+  function testAlarm() {
+    initAudio();
+    startAlarmSound();
+    setTimeout(() => {
+      if (!wasHot && !$('faultCheck').checked) stopAlarmSound();
+    }, 1800);
+  }
+
+  // 2. THUẬT TOÁN ĐIỀU TỐC
+  function decide(t, valid, prevHot, isBoost) {
+    const hot = valid && (t >= 70 || (prevHot && t > 65));
+    let pwm;
+    if (!valid || hot || isBoost) {
+      pwm = 100;
+    } else if (t < 35) {
+      pwm = 0;
+    } else if (t < 45) {
+      pwm = 30;
+    } else if (t < 55) {
+      pwm = 60;
+    } else if (t < 65) {
+      pwm = 85;
+    } else {
+      pwm = 100;
+    }
+    return { pwm, hot, fault: !valid };
+  }
+
+  // 3. NHẬT KÝ & XUẤT CSV
+  function addEvent(name, temp, pwm) {
+    const now = new Date();
+    const timeStr = now.toTimeString().substring(0, 8);
+    events.unshift({ time: timeStr, name, temp: temp || '—', pwm: pwm || '—' });
+    if (events.length > 50) events.pop();
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const list = $('logList');
+    $('logCount').textContent = events.length;
+    if (events.length === 0) {
+      list.innerHTML = '<div style="color: var(--text-muted); font-style: italic; padding: 4px 0;">Chưa ghi nhận sự kiện.</div>';
+      return;
+    }
+    list.innerHTML = events.slice(0, 8).map(item => {
+      let tagClass = 'tag-green';
+      if (item.name.includes('QUÁ NHIỆT') || item.name.includes('LỖI')) tagClass = 'tag-danger';
+      else if (item.name.includes('BOOST')) tagClass = 'tag-blue';
+
+      return `
+        <div class="log-item">
+          <span><span class="tag ${tagClass}">${item.name}</span></span>
+          <span style="color: #64748b; font-size: 10px;">${item.time}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function exportCsv() {
+    if (events.length === 0) { alert('Chưa có sự kiện để xuất!'); return; }
+    let csv = 'ThoiGian,SuKien,NhietDo,PWM\n';
+    events.forEach(e => { csv += `"${e.time}","${e.name}","${e.temp}","${e.pwm}"\n`; });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `CNC_Log_${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+  }
+
+  // 4. KỊCH BẢN & ĐIỀU KHIỂN
+  function setPreset(temp, isFault) {
+    initAudio();
+    if (demoTimer) clearTimeout(demoTimer);
+    $('tempInput').value = temp;
+    $('faultCheck').checked = isFault;
+    render(true);
+  }
+
+  function triggerBoost() {
+    initAudio();
+    if (demoTimer) clearTimeout(demoTimer);
+    boostUntil = Date.now() + 30000;
+    $('feedbackText').textContent = 'Lệnh BOOST: Quạt 100% trong 30s.';
+    addEvent('BOOST 30s', $('tempInput').value, 100);
+    render();
+  }
+
+  function triggerAuto() {
+    initAudio();
+    if (demoTimer) clearTimeout(demoTimer);
+    boostUntil = 0;
+    $('feedbackText').textContent = 'Chế độ Tự Động theo cảm biến.';
+    addEvent('TỰ ĐỘNG', $('tempInput').value, $('pwmVal').textContent);
+    render();
+  }
+
+  function runAutoDemo() {
+    initAudio();
+    if (demoTimer) clearTimeout(demoTimer);
+    const steps = [
+      { t: 30, f: false, msg: 'Demo: 30°C - Quạt 0%' },
+      { t: 40, f: false, msg: 'Demo: 40°C - Quạt cấp 1 (30%)' },
+      { t: 50, f: false, msg: 'Demo: 50°C - Quạt cấp 2 (60%)' },
+      { t: 60, f: false, msg: 'Demo: 60°C - Quạt cấp 3 (85%)' },
+      { t: 74, f: false, msg: 'Demo: 74°C - QUÁ NHIỆT & CÒI HÚ' },
+      { t: 64, f: false, msg: 'Demo: 64°C - Hạ nhiệt an toàn (Tắt còi)' }
+    ];
+    let idx = 0;
+    function nextStep() {
+      if (idx >= steps.length) { $('feedbackText').textContent = 'Hoàn tất Demo!'; return; }
+      const s = steps[idx];
+      $('tempInput').value = s.t;
+      $('faultCheck').checked = s.f;
+      $('feedbackText').textContent = s.msg;
+      render(true);
+      idx++;
+      demoTimer = setTimeout(nextStep, 3000);
+    }
+    nextStep();
+  }
+
+  $('tempInput').oninput = () => { initAudio(); render(true); };
+  $('faultCheck').onchange = () => {
+    initAudio();
+    if ($('faultCheck').checked) addEvent('LỖI CẢM BIẾN (FAULT)', 'FAULT', 100);
+    else addEvent('CẢM BIẾN BÌNH THƯỜNG', $('tempInput').value, $('pwmVal').textContent);
+    render(true);
+  };
+
+  // 5. RENDER
+  function render(fromInput = false) {
+    const rawTemp = parseFloat($('tempInput').value);
+    const isFault = $('faultCheck').checked;
+    const isValid = !isFault;
+    const isBoost = Date.now() < boostUntil;
+
+    const prevHotState = wasHot;
+    const res = decide(rawTemp, isValid, wasHot, isBoost);
+    wasHot = res.hot;
+
+    if (!prevHotState && res.hot) addEvent(`QUÁ NHIỆT: ${rawTemp.toFixed(1)}°C`, rawTemp.toFixed(1), 100);
+    else if (prevHotState && !res.hot) addEvent(`HẠ NHIỆT: ${rawTemp.toFixed(1)}°C`, rawTemp.toFixed(1), res.pwm);
+
+    if (res.hot || res.fault) {
+      startAlarmSound();
+      $('cardTemp').classList.add('alarm-active');
+    } else {
+      stopAlarmSound();
+      $('cardTemp').classList.remove('alarm-active');
+    }
+
+    // 1. Thẻ Nhiệt độ
+    $('tempDisplay').textContent = rawTemp.toFixed(1) + ' °C';
+    if (!res.fault) {
+      $('tempVal').textContent = rawTemp.toFixed(2);
+      $('tempTag').textContent = res.hot ? 'QUÁ NHIỆT' : (rawTemp < 35 ? 'Mát' : (rawTemp < 55 ? 'Bình thường' : 'Cận cảnh báo'));
+      $('tempTag').className = 'tag ' + (res.hot ? 'tag-danger' : 'tag-green');
+      $('tempDesc').textContent = 'DS18B20 OneWire';
+
+      let health = 100;
+      let stress = 'Thấp';
+      if (rawTemp < 45) { health = 99; stress = 'Rất thấp'; }
+      else if (rawTemp < 55) { health = 94; stress = 'Thấp'; }
+      else if (rawTemp < 65) { health = 82; stress = 'Trung bình'; }
+      else if (rawTemp < 70) { health = 68; stress = 'Cao'; }
+      else { health = Math.max(25, 60 - Math.round((rawTemp - 70) * 2)); stress = 'Rung nhiệt'; }
+      $('healthVal').textContent = health + '% ' + (health >= 90 ? 'Tối ưu' : (health >= 70 ? 'Khá' : 'Kém'));
+      $('healthVal').style.color = health >= 80 ? 'var(--green)' : (health >= 60 ? '#f59e0b' : 'var(--danger)');
+      $('stressVal').textContent = stress;
+    } else {
+      $('tempVal').textContent = 'LỖI';
+      $('tempTag').textContent = 'Mất tín hiệu';
+      $('tempTag').className = 'tag tag-danger';
+      $('tempDesc').textContent = 'Chế độ Fail-Safe';
+      $('healthVal').textContent = '20% Nguy cấp';
+      $('healthVal').style.color = 'var(--danger)';
+      $('stressVal').textContent = 'Không rõ';
+    }
+
+    // 2. Thẻ PWM
+    $('pwmVal').textContent = res.pwm;
+    $('pwmText').textContent = res.pwm + '%';
+    $('pwmBar').style.width = res.pwm + '%';
+    $('pwmBar').className = res.pwm >= 85 ? 'bar-fill danger' : 'bar-fill';
+
+    const savedPower = Math.round(100 - Math.pow(res.pwm / 100, 3) * 100);
+    $('ecoVal').textContent = (res.pwm === 0 ? '100%' : `${savedPower}%`);
+    $('voltVal').textContent = `${(res.pwm * 12 / 100).toFixed(1)}V`;
+
+    // 3. Quạt ảo
+    const fanSvg = $('fanSvg');
+    if (res.pwm > 0) {
+      fanSvg.style.animationPlayState = 'running';
+      const duration = Math.max(0.25, 2.5 - (2.2 * res.pwm / 100));
+      fanSvg.style.animationDuration = duration.toFixed(2) + 's';
+      $('fanLabel').textContent = 'Quay (' + res.pwm + '%)';
+      $('fanLabel').style.color = 'var(--green)';
+      $('fanStatusSub').textContent = `${(res.pwm * 32).toLocaleString()} RPM`;
+    } else {
+      fanSvg.style.animationPlayState = 'paused';
+      $('fanLabel').textContent = 'Dừng';
+      $('fanLabel').style.color = 'var(--text-muted)';
+      $('fanStatusSub').textContent = 'Quạt dừng';
+    }
+
+    // 4. Chế độ & Nút
+    const modeVal = $('modeVal');
+    const modeDesc = $('modeDesc');
+    const btnBoost = $('btnBoost');
+    const btnAuto = $('btnAuto');
+    const activeBadge = $('activeModeBadge');
+
+    if (res.fault) {
+      modeVal.textContent = 'LỖI';
+      modeVal.style.color = 'var(--danger)';
+      modeDesc.textContent = 'Fail-Safe 100%';
+      btnBoost.classList.remove('active-mode');
+      btnAuto.classList.remove('active-mode');
+      activeBadge.textContent = 'Fail-Safe';
+      activeBadge.className = 'tag tag-danger';
+    } else if (res.hot) {
+      modeVal.textContent = 'QUÁ NHIỆT';
+      modeVal.style.color = 'var(--danger)';
+      modeDesc.textContent = 'Cảnh báo >= 70°C';
+      btnBoost.classList.remove('active-mode');
+      btnAuto.classList.remove('active-mode');
+      activeBadge.textContent = 'Quá nhiệt';
+      activeBadge.className = 'tag tag-danger';
+    } else if (isBoost) {
+      const remaining = Math.ceil((boostUntil - Date.now()) / 1000);
+      modeVal.textContent = 'BOOST';
+      modeVal.style.color = 'var(--green)';
+      modeDesc.textContent = `100% (${remaining}s)`;
+      btnBoost.classList.add('active-mode');
+      btnAuto.classList.remove('active-mode');
+      activeBadge.textContent = `Boost (${remaining}s)`;
+      activeBadge.className = 'tag tag-green';
+    } else {
+      modeVal.textContent = 'TỰ ĐỘNG';
+      modeVal.style.color = 'var(--green)';
+      modeDesc.textContent = 'Theo cảm biến';
+      btnBoost.classList.remove('active-mode');
+      btnAuto.classList.add('active-mode');
+      activeBadge.textContent = 'Tự Động';
+      activeBadge.className = 'tag tag-green';
+    }
+
+    const mins = Math.floor(uptime / 60);
+    const secs = uptime % 60;
+    $('uptimeVal').textContent = 'Uptime: ' + (mins > 0 ? mins + 'm ' : '') + secs + 's';
+
+    drawWave(res.pwm);
+
+    const packet = {
+      temp: res.fault ? null : Number(rawTemp.toFixed(2)),
+      pwm: res.pwm,
+      hot: res.hot,
+      fault: res.fault,
+      boost: isBoost,
+      uptime: uptime
+    };
+    $('jsonOutput').textContent = JSON.stringify(packet, null, 2);
+
+    if (fromInput) pushChart(res.fault ? 0 : rawTemp);
+  }
+
+  function pushChart(val) {
+    history.push(val);
+    if (history.length > 60) history.shift();
+    renderChart();
+  }
+
+  function renderChart() {
+    if (history.length === 0) { $('chartPolyline').setAttribute('points', ''); return; }
+    const width = 500, height = 160, maxTemp = 100, minTemp = 0;
+    const points = history.map((val, idx) => {
+      const x = (idx * width) / Math.max(1, history.length - 1);
+      const clamped = Math.max(minTemp, Math.min(maxTemp, val));
+      const y = height - (clamped * (height - 20) / maxTemp) - 10;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    });
+    $('chartPolyline').setAttribute('points', points.join(' '));
+  }
+
+  function drawWave(pwm) {
+    const canvas = $('waveCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = pwm >= 85 ? '#dc2626' : '#16a34a';
+    ctx.lineWidth = 2;
+
+    $('dutyText').textContent = 'Duty: ' + pwm + '% (' + Math.round(pwm * 255 / 100) + '/255)';
+
+    if (pwm === 0) {
+      ctx.beginPath(); ctx.moveTo(0, h - 4); ctx.lineTo(w, h - 4); ctx.stroke();
+      return;
+    }
+    if (pwm === 100) {
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(w, 4); ctx.stroke();
+      return;
+    }
+
+    const periods = 6;
+    const periodWidth = w / periods;
+    const highWidth = (periodWidth * pwm) / 100;
+    ctx.beginPath();
+    let x = 0;
+    ctx.moveTo(0, h - 4);
+    for (let i = 0; i < periods; i++) {
+      ctx.lineTo(x, 4);
+      ctx.lineTo(x + highWidth, 4);
+      ctx.lineTo(x + highWidth, h - 4);
+      ctx.lineTo(x + periodWidth, h - 4);
+      x += periodWidth;
+    }
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < 20; i++) history.push(30.0);
+  renderChart();
+
+  setInterval(() => {
+    uptime++;
+    const rawTemp = parseFloat($('tempInput').value);
+    const isFault = $('faultCheck').checked;
+    pushChart(isFault ? 0 : rawTemp);
+    render();
+  }, 1000);
+
+  render();
+</script>
+
+</body>
+</html>

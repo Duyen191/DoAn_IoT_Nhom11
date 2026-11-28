@@ -1,0 +1,279 @@
+[
+  {
+    "id": "cnc34",
+    "type": "tab",
+    "label": "N11 CNC Thermal Monitor",
+    "disabled": false,
+    "info": "Simulation only"
+  },
+  {
+    "id": "broker",
+    "type": "mqtt-broker",
+    "name": "Public demo broker",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "closeTopic": "",
+    "willTopic": ""
+  },
+  {
+    "id": "tele",
+    "type": "mqtt in",
+    "z": "cnc34",
+    "name": "Telemetry",
+    "x": 120,
+    "y": 80,
+    "wires": [
+      [
+        "rule"
+      ]
+    ],
+    "topic": "huit/iot/n11/cnc34-7a82d9/telemetry",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "rule",
+    "type": "function",
+    "z": "cnc34",
+    "name": "Validate + automation + log",
+    "x": 380,
+    "y": 80,
+    "wires": [
+      [
+        "debug"
+      ],
+      [
+        "out"
+      ]
+    ],
+    "func": "let d=msg.payload;\nif(!d || typeof d!==\"object\" || !Number.isInteger(d.pwm)||d.pwm<0||d.pwm>100||typeof d.hot!==\"boolean\"||typeof d.fault!==\"boolean\"||typeof d.boost!==\"boolean\"||(!d.fault&&(typeof d.temp!==\"number\"||!Number.isFinite(d.temp)||d.temp< -40||d.temp>125))||(d.fault&&d.temp!==null)) return [null,null];\nlet old=flow.get(\"data\")||{}, events=flow.get(\"events\")||[], h=flow.get(\"history\")||[];\nfunction event(s){events.unshift(new Date().toISOString()+\" | \"+s);events=events.slice(0,30);}\nlet abnormal=d.hot||d.fault, prev=old.hot||old.fault;\nif(d.hot&&!old.hot)event(\"QUÁ NHIỆT\"); if(d.fault&&!old.fault)event(\"LỖI CẢM BIẾN\");\nif(!abnormal&&prev)event(\"PHỤC HỒI\"); if(d.boost!==old.boost)event(d.boost?\"BOOST\":\"AUTO\");\nif(d.temp!==null){h.push(d.temp);h=h.slice(-60);} flow.set(\"data\",d);flow.set(\"last\",Date.now());flow.set(\"status\",\"online\");flow.set(\"events\",events);flow.set(\"history\",h);\nreturn [{payload:d},abnormal&&!prev?{payload:\"BOOST\"}:null];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "debug",
+    "type": "debug",
+    "z": "cnc34",
+    "name": "Telemetry evidence",
+    "x": 680,
+    "y": 60,
+    "wires": [],
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg"
+  },
+  {
+    "id": "out",
+    "type": "mqtt out",
+    "z": "cnc34",
+    "name": "Command → ESP32",
+    "x": 690,
+    "y": 140,
+    "wires": [],
+    "topic": "huit/iot/n11/cnc34-7a82d9/command",
+    "qos": "1",
+    "retain": "false",
+    "broker": "broker"
+  },
+  {
+    "id": "stat",
+    "type": "mqtt in",
+    "z": "cnc34",
+    "name": "LWT status",
+    "x": 120,
+    "y": 180,
+    "wires": [
+      [
+        "status"
+      ]
+    ],
+    "topic": "huit/iot/n11/cnc34-7a82d9/status",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "status",
+    "type": "function",
+    "z": "cnc34",
+    "name": "Online / offline",
+    "x": 360,
+    "y": 180,
+    "wires": [],
+    "func": "let s=String(msg.payload);if(s!==\"online\"&&s!==\"offline\")return null;flow.set(\"status\",s);return msg;",
+    "outputs": 1
+  },
+  {
+    "id": "tick",
+    "type": "inject",
+    "z": "cnc34",
+    "name": "Watchdog 2s",
+    "x": 120,
+    "y": 240,
+    "wires": [
+      [
+        "watch"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date"
+  },
+  {
+    "id": "watch",
+    "type": "function",
+    "z": "cnc34",
+    "name": "Timeout > 8s",
+    "x": 360,
+    "y": 240,
+    "wires": [],
+    "func": "let last=flow.get(\"last\")||0;if(last&&Date.now()-last>8000&&flow.get(\"status\")!==\"timeout\"){flow.set(\"status\",\"timeout\");let e=flow.get(\"events\")||[];e.unshift(new Date().toISOString()+\" | TIMEOUT telemetry\");flow.set(\"events\",e.slice(0,30));}return null;",
+    "outputs": 1
+  },
+  {
+    "id": "home",
+    "type": "http in",
+    "z": "cnc34",
+    "name": "GET dashboard",
+    "x": 120,
+    "y": 320,
+    "wires": [
+      [
+        "page"
+      ]
+    ],
+    "url": "/cnc",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "page",
+    "type": "template",
+    "z": "cnc34",
+    "name": "Dashboard HTML",
+    "x": 360,
+    "y": 320,
+    "wires": [
+      [
+        "resp"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!DOCTYPE html>\n<html lang=\"vi\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Giám Sát CNC | HUIT N11</title>\n  <style>\n    :root {\n      --bg: #f8fafc;\n      --card: #ffffff;\n      --border: #e2e8f0;\n      --text-main: #0f172a;\n      --text-sub: #475569;\n      --text-muted: #64748b;\n      --green: #16a34a;\n      --green-hover: #15803d;\n      --green-light: #f0fdf4;\n      --green-border: #bbf7d0;\n      --danger: #dc2626;\n      --danger-light: #fef2f2;\n      --danger-border: #fecaca;\n      --font: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n    }\n\n    * { box-sizing: border-box; margin: 0; padding: 0; }\n    body {\n      background-color: var(--bg);\n      color: var(--text-main);\n      font-family: var(--font);\n      line-height: 1.5;\n      padding: 16px;\n    }\n\n    .container {\n      max-width: 1050px;\n      margin: 0 auto;\n    }\n\n    /* HEADER */\n    header {\n      background: var(--card);\n      border: 1px solid var(--border);\n      border-top: 3px solid var(--green);\n      border-radius: 8px;\n      padding: 12px 18px;\n      margin-bottom: 14px;\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n      gap: 12px;\n      box-shadow: 0 1px 2px rgba(0,0,0,0.03);\n    }\n\n    .header-left h1 {\n      font-size: 17px;\n      font-weight: 700;\n      color: var(--text-main);\n      line-height: 1.2;\n    }\n\n    .header-left p {\n      font-size: 12px;\n      color: var(--text-muted);\n      margin-top: 2px;\n    }\n\n    .status-group {\n      display: flex;\n      gap: 6px;\n      align-items: center;\n      flex-shrink: 0;\n    }\n\n    .badge {\n      display: inline-flex;\n      align-items: center;\n      gap: 5px;\n      padding: 4px 9px;\n      border-radius: 5px;\n      font-size: 11px;\n      font-weight: 600;\n      border: 1px solid var(--border);\n      background: #ffffff;\n      color: var(--text-sub);\n    }\n\n    .badge-btn {\n      cursor: pointer;\n      user-select: none;\n      transition: all 0.15s ease;\n    }\n    .badge-btn:hover { background: #f8fafc; border-color: #cbd5e1; }\n    .badge-btn:active { transform: scale(0.97); }\n\n    .badge-online { background: var(--green-light); color: var(--green); border-color: var(--green-border); }\n    .badge-offline { background: var(--danger-light); color: var(--danger); border-color: var(--danger-border); }\n\n    .pulse {\n      width: 6px;\n      height: 6px;\n      border-radius: 50%;\n      background: currentColor;\n    }\n\n    /* GRID */\n    .grid-4 {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n      gap: 14px;\n      margin-bottom: 14px;\n    }\n\n    .grid-2 {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));\n      gap: 14px;\n      margin-bottom: 14px;\n    }\n\n    .card {\n      background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: 8px;\n      padding: 14px 16px;\n      box-shadow: 0 1px 2px rgba(0,0,0,0.02);\n      transition: border-color 0.2s ease;\n    }\n\n    .card.alarm-active {\n      border-color: var(--danger);\n      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);\n    }\n\n    .card-head {\n      font-size: 11px;\n      font-weight: 600;\n      color: var(--text-muted);\n      text-transform: uppercase;\n      letter-spacing: 0.3px;\n      margin-bottom: 6px;\n      display: flex;\n      justify-content: space-between;\n      align-items: center;\n    }\n\n    .value-large {\n      font-size: 30px;\n      font-weight: 700;\n      color: var(--text-main);\n      line-height: 1.1;\n      margin-bottom: 2px;\n    }\n\n    .value-unit {\n      font-size: 15px;\n      font-weight: 500;\n      color: var(--text-muted);\n      margin-left: 2px;\n    }\n\n    .card-desc {\n      font-size: 11px;\n      color: var(--text-sub);\n    }\n\n    /* Sub metrics */\n    .sub-row {\n      display: grid;\n      grid-template-columns: 1fr 1fr;\n      gap: 6px;\n      margin-top: 8px;\n      padding-top: 8px;\n      border-top: 1px dashed var(--border);\n      font-size: 11px;\n    }\n    .sub-item {\n      background: #f8fafc;\n      padding: 4px 6px;\n      border-radius: 4px;\n      border: 1px solid var(--border);\n    }\n    .sub-lbl { font-size: 10px; color: var(--text-muted); }\n    .sub-val { font-weight: 600; color: var(--text-main); }\n\n    /* Progress PWM */\n    .bar-bg {\n      height: 6px;\n      background: #e2e8f0;\n      border-radius: 3px;\n      overflow: hidden;\n      margin-top: 6px;\n    }\n\n    .bar-fill {\n      height: 100%;\n      width: 0%;\n      background: var(--green);\n      border-radius: 3px;\n      transition: width 0.3s ease;\n    }\n\n    .bar-fill.danger {\n      background: var(--danger);\n    }\n\n    /* Fan */\n    .fan-area {\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      height: 60px;\n    }\n\n    .fan-svg {\n      width: 52px;\n      height: 52px;\n      animation: spin 1s linear infinite;\n      animation-play-state: paused;\n    }\n\n    @keyframes spin {\n      to { transform: rotate(360deg); }\n    }\n\n    /* Controls */\n    .btn-row {\n      display: flex;\n      gap: 6px;\n      flex-wrap: wrap;\n      margin-top: 10px;\n    }\n\n    button.btn-act {\n      flex: 1;\n      min-width: 90px;\n      padding: 7px 10px;\n      font-size: 12px;\n      font-weight: 600;\n      border-radius: 6px;\n      cursor: pointer;\n      display: inline-flex;\n      align-items: center;\n      justify-content: center;\n      gap: 4px;\n      border: 1px solid var(--border);\n      background: #ffffff;\n      color: var(--text-sub);\n      transition: all 0.15s ease;\n    }\n\n    button.btn-act:active { transform: scale(0.98); }\n    button.btn-act:disabled { opacity: 0.45; cursor: not-allowed; }\n\n    .btn-boost { background: var(--green-light); color: var(--green); border-color: var(--green-border); }\n    .btn-boost:hover:not(:disabled) { background: var(--green); color: #ffffff; }\n    .btn-boost.active-mode { background: var(--green); color: #ffffff; }\n\n    .btn-auto { background: #ffffff; color: var(--text-main); border-color: #cbd5e1; }\n    .btn-auto:hover:not(:disabled) { background: #f8fafc; border-color: var(--green); color: var(--green); }\n    .btn-auto.active-mode { background: var(--green-light); color: var(--green); border-color: var(--green-border); }\n\n    .btn-mic { background: #f8fafc; color: #334155; }\n    .btn-mic:hover:not(:disabled) { background: #e2e8f0; }\n    .btn-mic.listening { background: #fef3c7; border-color: #f59e0b; color: #b45309; }\n\n    .btn-preset {\n      padding: 3px 6px;\n      font-size: 10.5px;\n      font-weight: 500;\n      background: #ffffff;\n      color: #334155;\n      border: 1px solid #cbd5e1;\n      border-radius: 4px;\n      cursor: pointer;\n      transition: all 0.15s;\n    }\n\n    .msg-box {\n      margin-top: 8px;\n      padding: 5px 8px;\n      border-radius: 5px;\n      font-size: 11px;\n      background: #f8fafc;\n      border: 1px solid var(--border);\n      color: var(--text-sub);\n    }\n\n    /* Chart */\n    .chart-wrap { width: 100%; height: 135px; }\n    svg.chart-line { width: 100%; height: 100%; background: #ffffff; border-radius: 6px; border: 1px solid #f1f5f9; }\n\n    /* Logs */\n    .log-container { max-height: 120px; overflow-y: auto; font-size: 11px; }\n    .log-item { padding: 3px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }\n\n    .tag { padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; display: inline-block; }\n    .tag-danger { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger-border); }\n    .tag-green { background: var(--green-light); color: var(--green); border: 1px solid var(--green-border); }\n    .tag-blue { background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; }\n\n    table.data-table { width: 100%; border-collapse: collapse; font-size: 11px; }\n    table.data-table th, table.data-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #f1f5f9; }\n    table.data-table th { background: #f8fafc; color: var(--text-muted); font-weight: 600; }\n\n    footer {\n      text-align: center;\n      padding: 12px 0;\n      font-size: 11px;\n      color: var(--text-muted);\n      border-top: 1px solid var(--border);\n      margin-top: 12px;\n    }\n\n    @media (max-width: 768px) {\n      body { padding: 10px; }\n      header { flex-direction: column; align-items: flex-start; }\n      .status-group { width: 100%; justify-content: flex-start; }\n      .grid-4, .grid-2 { grid-template-columns: 1fr; }\n    }\n  </style>\n</head>\n<body>\n\n<div class=\"container\">\n  <!-- HEADER TINH GỌN -->\n  <header>\n    <div class=\"header-left\">\n      <h1>Giám Sát & Điều Tốc Quạt CNC</h1>\n      <p>HUIT · Khoa CNTT · Nhóm N11 (Đề tài 34)</p>\n    </div>\n    <div class=\"status-group\">\n      <span class=\"badge badge-offline\" id=\"statusBadge\">\n        <span class=\"pulse\"></span> <span id=\"statusText\">Offline</span>\n      </span>\n      <button id=\"btnAlarmSound\" class=\"badge badge-btn\" onclick=\"toggleSound()\" title=\"Bật/Tắt còi báo động\">\n        <span id=\"soundIcon\">🔊</span> <span id=\"soundText\">Còi</span>\n      </button>\n      <button class=\"badge badge-btn\" onclick=\"testAlarm()\" title=\"Thử còi 2 giây\">\n        <span>🚨</span> <span>Test</span>\n      </button>\n    </div>\n  </header>\n\n  <!-- 4 THẺ CHỈ SỐ -->\n  <div class=\"grid-4\">\n    <!-- Thẻ 1: Nhiệt độ -->\n    <div class=\"card\" id=\"cardTemp\">\n      <div class=\"card-head\">\n        <span>Nhiệt độ</span>\n        <span id=\"tempTag\" class=\"tag tag-green\">DS18B20</span>\n      </div>\n      <div class=\"value-large\">\n        <span id=\"tempVal\">—</span><span class=\"value-unit\">°C</span>\n      </div>\n      <div class=\"card-desc\" id=\"tempDesc\">DS18B20 OneWire</div>\n\n      <div class=\"sub-row\">\n        <div class=\"sub-item\">\n          <div class=\"sub-lbl\">Sức khỏe</div>\n          <div class=\"sub-val\" id=\"healthVal\" style=\"color: var(--green);\">99% Tối ưu</div>\n        </div>\n        <div class=\"sub-item\">\n          <div class=\"sub-lbl\">Tải nhiệt</div>\n          <div class=\"sub-val\" id=\"stressVal\">Thấp</div>\n        </div>\n      </div>\n    </div>\n\n    <!-- Thẻ 2: PWM -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Tốc độ quạt</span>\n        <span id=\"pwmText\" style=\"font-size: 11px; font-weight: 600; color: var(--green);\">0%</span>\n      </div>\n      <div class=\"value-large\">\n        <span id=\"pwmVal\">—</span><span class=\"value-unit\">%</span>\n      </div>\n      <div class=\"bar-bg\">\n        <div class=\"bar-fill\" id=\"pwmBar\"></div>\n      </div>\n\n      <div class=\"sub-row\">\n        <div class=\"sub-item\">\n          <div class=\"sub-lbl\">Tiết kiệm</div>\n          <div class=\"sub-val\" id=\"ecoVal\" style=\"color: var(--green);\">100%</div>\n        </div>\n        <div class=\"sub-item\">\n          <div class=\"sub-lbl\">Điện áp</div>\n          <div class=\"sub-val\" id=\"voltVal\">0.0V</div>\n        </div>\n      </div>\n    </div>\n\n    <!-- Thẻ 3: Quạt ảo -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Quạt ảo</span>\n        <span id=\"fanLabel\" style=\"font-size: 10px; color: var(--text-muted);\">Dừng</span>\n      </div>\n      <div class=\"fan-area\">\n        <svg class=\"fan-svg\" id=\"fanSvg\" viewBox=\"0 0 100 100\">\n          <circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"#f8fafc\" stroke=\"#cbd5e1\" stroke-width=\"2\"/>\n          <g fill=\"#16a34a\">\n            <path d=\"M50 50 Q20 6 48 8 Q69 9 50 50\"/>\n            <path d=\"M50 50 Q94 20 92 48 Q91 69 50 50\"/>\n            <path d=\"M50 50 Q80 94 52 92 Q31 91 50 50\"/>\n            <path d=\"M50 50 Q6 80 8 52 Q9 31 50 50\"/>\n            <circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#ffffff\" stroke=\"#16a34a\" stroke-width=\"3\"/>\n          </g>\n        </svg>\n      </div>\n      <div class=\"card-desc\" style=\"text-align: center; margin-top: 2px;\" id=\"fanStatusSub\">Động cơ BLDC</div>\n    </div>\n\n    <!-- Thẻ 4: Chế độ -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Chế độ</span>\n        <span id=\"uptimeVal\" style=\"font-size: 10px; color: var(--text-muted);\">Uptime: —</span>\n      </div>\n      <div class=\"value-large\" style=\"font-size: 20px; color: var(--green); margin-top: 4px;\" id=\"modeVal\">\n        TỰ ĐỘNG\n      </div>\n      <div class=\"card-desc\" id=\"modeDesc\">Theo cảm biến</div>\n      <div style=\"margin-top: 10px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;\">\n        <span>Còi báo:</span>\n        <span id=\"alarmAudioIndicator\" style=\"font-weight: 600; color: var(--green);\">Sẵn sàng</span>\n      </div>\n    </div>\n  </div>\n\n  <!-- HÀNG 2: ĐIỀU KHIỂN & BIỂU ĐỒ -->\n  <div class=\"grid-2\">\n    <!-- KHỐI ĐIỀU KHIỂN TỪ XA -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Điều khiển từ xa</span>\n        <span id=\"activeModeBadge\" class=\"tag tag-green\">Tự Động</span>\n      </div>\n\n      <div class=\"btn-row\">\n        <button id=\"btnBoost\" class=\"btn-act btn-boost\" onclick=\"execCmd('BOOST')\">Boost 30s</button>\n        <button id=\"btnAuto\" class=\"btn-act btn-auto active-mode\" onclick=\"execCmd('AUTO')\">Tự Động</button>\n        <button id=\"btnVoice\" class=\"btn-act btn-mic\" onclick=\"startVoice()\">Giọng Nói</button>\n      </div>\n\n      <div class=\"msg-box\" id=\"feedbackBox\">\n        <strong>Trạng thái:</strong> <span id=\"feedbackText\">Hệ thống đang ở Chế độ Tự Động.</span>\n      </div>\n    </div>\n\n    <!-- KHỐI BIỂU ĐỒ NHIỆT ĐỘ -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Lịch sử nhiệt độ (60 mẫu)</span>\n        <span style=\"font-size: 10px; color: var(--danger);\">--- 70°C</span>\n      </div>\n      <div class=\"chart-wrap\">\n        <svg class=\"chart-line\" id=\"chartSvg\" viewBox=\"0 0 500 160\">\n          <line x1=\"0\" y1=\"140\" x2=\"500\" y2=\"140\" stroke=\"#f1f5f9\" stroke-dasharray=\"2,2\" />\n          <line x1=\"0\" y1=\"100\" x2=\"500\" y2=\"100\" stroke=\"#f1f5f9\" stroke-dasharray=\"2,2\" />\n          <line x1=\"0\" y1=\"60\"  x2=\"500\" y2=\"60\"  stroke=\"#f1f5f9\" stroke-dasharray=\"2,2\" />\n          <line x1=\"0\" y1=\"20\"  x2=\"500\" y2=\"20\"  stroke=\"#f1f5f9\" stroke-dasharray=\"2,2\" />\n          <line x1=\"0\" y1=\"48\" x2=\"500\" y2=\"48\" stroke=\"#dc2626\" stroke-width=\"1.2\" stroke-dasharray=\"4,3\" opacity=\"0.8\" />\n          <text x=\"6\" y=\"136\" fill=\"#94a3b8\" font-size=\"10\">10°C</text>\n          <text x=\"6\" y=\"96\"  fill=\"#94a3b8\" font-size=\"10\">40°C</text>\n          <text x=\"6\" y=\"56\"  fill=\"#dc2626\" font-size=\"10\">70°C</text>\n          <text x=\"6\" y=\"18\"  fill=\"#94a3b8\" font-size=\"10\">100°C</text>\n          <polyline id=\"chartPolyline\" points=\"\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n        </svg>\n      </div>\n    </div>\n  </div>\n\n  <!-- HÀNG 3: NHẬT KÝ & QUY TẮC -->\n  <div class=\"grid-2\">\n    <!-- KHỐI NHẬT KÝ SỰ KIỆN -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Nhật ký sự kiện</span>\n        <div style=\"display: flex; gap: 4px; align-items: center;\">\n          <button class=\"btn-preset\" onclick=\"exportCsv()\" style=\"font-weight: 600; color: var(--green);\">📥 CSV</button>\n          <span id=\"logCount\" class=\"tag tag-green\">0</span>\n        </div>\n      </div>\n      <div class=\"log-container\" id=\"logList\">\n        <div style=\"color: var(--text-muted); font-style: italic; padding: 4px 0;\">Chưa ghi nhận sự kiện.</div>\n      </div>\n    </div>\n\n    <!-- KHỐI BẢNG QUY TẮC -->\n    <div class=\"card\">\n      <div class=\"card-head\">\n        <span>Quy tắc điều tốc</span>\n      </div>\n      <table class=\"data-table\">\n        <thead>\n          <tr>\n            <th>Nhiệt độ</th>\n            <th>PWM</th>\n            <th>Trạng thái</th>\n          </tr>\n        </thead>\n        <tbody>\n          <tr><td>Dưới 35°C</td><td><strong>0%</strong></td><td>Dừng quạt</td></tr>\n          <tr><td>35°C – 45°C</td><td><strong>30%</strong></td><td>Cấp 1</td></tr>\n          <tr><td>45°C – 55°C</td><td><strong>60%</strong></td><td>Cấp 2</td></tr>\n          <tr><td>55°C – 65°C</td><td><strong>85%</strong></td><td>Cấp 3</td></tr>\n          <tr><td>&ge; 65°C</td><td><strong>100%</strong></td><td>Tối đa</td></tr>\n          <tr style=\"color: var(--danger); background: #fef2f2;\"><td>&ge; 70°C (Hot)</td><td><strong>100%</strong></td><td>Còi hú; tắt khi &le; 65°C</td></tr>\n          <tr style=\"color: #b91c1c; background: #fee2e2;\"><td>Lỗi cảm biến</td><td><strong>100%</strong></td><td>Fail-safe</td></tr>\n        </tbody>\n      </table>\n    </div>\n  </div>\n\n  <!-- FOOTER -->\n  <footer>\n    HUIT · Khoa CNTT · Nhóm N11 (Đề tài 34) · Topic: <code>huit/iot/n11/cnc34-7a82d9</code>\n  </footer>\n</div>\n\n<!-- JAVASCRIPT -->\n<script>\n  let lastEvents = [];\n  let soundEnabled = true;\n  let isAlarmPlaying = false;\n\n  const $ = id => document.getElementById(id);\n\n  // Âm thanh còi\n  let audioCtx = null;\n  let alarmOsc = null;\n  let alarmGain = null;\n  let sirenInterval = null;\n\n  function initAudio() {\n    if (!audioCtx) {\n      const AudioContext = window.AudioContext || window.webkitAudioContext;\n      audioCtx = new AudioContext();\n    }\n    if (audioCtx.state === 'suspended') audioCtx.resume();\n  }\n\n  function toggleSound() {\n    initAudio();\n    soundEnabled = !soundEnabled;\n    $('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';\n    $('soundText').textContent = soundEnabled ? 'Còi' : 'Tắt';\n    $('btnAlarmSound').style.borderColor = soundEnabled ? 'var(--border)' : 'var(--danger)';\n    if (!soundEnabled) stopAlarmSound();\n  }\n\n  function startAlarmSound() {\n    if (!soundEnabled || isAlarmPlaying) return;\n    initAudio();\n    try {\n      isAlarmPlaying = true;\n      alarmOsc = audioCtx.createOscillator();\n      alarmGain = audioCtx.createGain();\n      alarmOsc.type = 'sawtooth';\n      alarmGain.gain.setValueAtTime(0.12, audioCtx.currentTime);\n      alarmOsc.connect(alarmGain);\n      alarmGain.connect(audioCtx.destination);\n      alarmOsc.start();\n\n      let toggle = false;\n      sirenInterval = setInterval(() => {\n        if (!isAlarmPlaying || !alarmOsc) return;\n        toggle = !toggle;\n        alarmOsc.frequency.setValueAtTime(toggle ? 960 : 720, audioCtx.currentTime);\n      }, 250);\n\n      $('alarmAudioIndicator').textContent = 'Đang hú';\n      $('alarmAudioIndicator').style.color = 'var(--danger)';\n    } catch (e) {}\n  }\n\n  function stopAlarmSound() {\n    if (!isAlarmPlaying) return;\n    isAlarmPlaying = false;\n    if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }\n    if (alarmOsc) {\n      try { alarmOsc.stop(); alarmOsc.disconnect(); } catch (e) {}\n      alarmOsc = null;\n    }\n    $('alarmAudioIndicator').textContent = soundEnabled ? 'Sẵn sàng' : 'Tắt tiếng';\n    $('alarmAudioIndicator').style.color = soundEnabled ? 'var(--green)' : 'var(--text-muted)';\n  }\n\n  function testAlarm() {\n    initAudio();\n    startAlarmSound();\n    setTimeout(() => { stopAlarmSound(); }, 1800);\n  }\n\n  function exportCsv() {\n    if (!lastEvents || lastEvents.length === 0) { alert('Chưa có sự kiện để xuất!'); return; }\n    let csv = 'ThoiGian,SuKien\\n';\n    lastEvents.forEach(e => {\n      const parts = e.split(' | ');\n      csv += `\"${parts[0] || ''}\",\"${parts[1] || e}\"\\n`;\n    });\n    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });\n    const link = document.createElement('a');\n    link.href = URL.createObjectURL(blob);\n    link.download = `CNC_Log_${new Date().toISOString().slice(0,10)}.csv`;\n    link.click();\n  }\n\n  async function fetchState() {\n    try {\n      const response = await fetch('/cnc/state', { cache: 'no-store' });\n      if (!response.ok) throw new Error();\n\n      const state = await response.json();\n      const data = state.data || {};\n      const isOnline = Boolean(state.online);\n\n      // Trạng thái kết nối\n      const badge = $('statusBadge');\n      const text = $('statusText');\n      if (isOnline) {\n        badge.className = 'badge badge-online';\n        text.textContent = 'Online';\n      } else {\n        badge.className = 'badge badge-offline';\n        text.textContent = 'Offline';\n      }\n\n      // Xử lý còi\n      if (isOnline && (data.hot || data.fault)) {\n        startAlarmSound();\n        $('cardTemp').classList.add('alarm-active');\n      } else {\n        stopAlarmSound();\n        $('cardTemp').classList.remove('alarm-active');\n      }\n\n      // Nhiệt độ\n      if (isOnline && data.temp !== null && data.temp !== undefined) {\n        const t = Number(data.temp);\n        $('tempVal').textContent = t.toFixed(2);\n        $('tempTag').textContent = data.hot ? 'QUÁ NHIỆT' : (t < 35 ? 'Mát' : (t < 55 ? 'Bình thường' : 'Cận cảnh báo'));\n        $('tempTag').className = 'tag ' + (data.hot ? 'tag-danger' : 'tag-green');\n        $('tempDesc').textContent = 'DS18B20 OneWire';\n\n        let health = 100;\n        let stress = 'Thấp';\n        if (t < 45) { health = 99; stress = 'Rất thấp'; }\n        else if (t < 55) { health = 94; stress = 'Thấp'; }\n        else if (t < 65) { health = 82; stress = 'Trung bình'; }\n        else if (t < 70) { health = 68; stress = 'Cao'; }\n        else { health = Math.max(25, 60 - Math.round((t - 70) * 2)); stress = 'Rung nhiệt'; }\n        $('healthVal').textContent = health + '% ' + (health >= 90 ? 'Tối ưu' : (health >= 70 ? 'Khá' : 'Kém'));\n        $('healthVal').style.color = health >= 80 ? 'var(--green)' : (health >= 60 ? '#f59e0b' : 'var(--danger)');\n        $('stressVal').textContent = stress;\n      } else if (isOnline && data.fault) {\n        $('tempVal').textContent = 'LỖI';\n        $('tempTag').textContent = 'Mất tín hiệu';\n        $('tempTag').className = 'tag tag-danger';\n        $('tempDesc').textContent = 'Fail-Safe';\n        $('healthVal').textContent = '20% Nguy cấp';\n        $('healthVal').style.color = 'var(--danger)';\n        $('stressVal').textContent = 'Không rõ';\n      } else {\n        $('tempVal').textContent = '—';\n        $('tempTag').textContent = 'CHỜ';\n        $('tempTag').className = 'tag';\n        $('tempDesc').textContent = isOnline ? 'Đang đọc...' : 'Chờ telemetry';\n      }\n\n      // PWM\n      const pwm = isOnline && typeof data.pwm === 'number' ? data.pwm : 0;\n      $('pwmVal').textContent = isOnline && typeof data.pwm === 'number' ? pwm : '—';\n      $('pwmText').textContent = pwm + '%';\n      $('pwmBar').style.width = pwm + '%';\n      $('pwmBar').className = pwm >= 85 ? 'bar-fill danger' : 'bar-fill';\n\n      const savedPower = Math.round(100 - Math.pow(pwm / 100, 3) * 100);\n      $('ecoVal').textContent = (pwm === 0 ? '100%' : `${savedPower}%`);\n      $('voltVal').textContent = `${(pwm * 12 / 100).toFixed(1)}V`;\n\n      // Quạt ảo\n      if (isOnline && pwm > 0) {\n        $('fanSvg').style.animationPlayState = 'running';\n        const duration = Math.max(0.25, 2.5 - (2.2 * pwm / 100));\n        $('fanSvg').style.animationDuration = duration.toFixed(2) + 's';\n        $('fanLabel').textContent = 'Quay (' + pwm + '%)';\n        $('fanLabel').style.color = 'var(--green)';\n        $('fanStatusSub').textContent = `${(pwm * 32).toLocaleString()} RPM`;\n      } else {\n        $('fanSvg').style.animationPlayState = 'paused';\n        $('fanLabel').textContent = 'Dừng';\n        $('fanLabel').style.color = 'var(--text-muted)';\n        $('fanStatusSub').textContent = 'Quạt dừng';\n      }\n\n      // Chế độ\n      const modeVal = $('modeVal');\n      const modeDesc = $('modeDesc');\n      const btnBoost = $('btnBoost');\n      const btnAuto = $('btnAuto');\n      const activeBadge = $('activeModeBadge');\n\n      if (!isOnline) {\n        modeVal.textContent = 'MẤT KẾT NỐI';\n        modeVal.style.color = 'var(--danger)';\n        modeDesc.textContent = 'ESP32 ngắt hoặc timeout';\n        btnBoost.classList.remove('active-mode');\n        btnAuto.classList.remove('active-mode');\n        activeBadge.textContent = 'Offline';\n        activeBadge.className = 'tag tag-danger';\n      } else if (data.fault) {\n        modeVal.textContent = 'LỖI CẢM BIẾN';\n        modeVal.style.color = 'var(--danger)';\n        modeDesc.textContent = 'Fail-safe: Quạt 100%';\n        btnBoost.classList.remove('active-mode');\n        btnAuto.classList.remove('active-mode');\n        activeBadge.textContent = 'Fail-safe';\n        activeBadge.className = 'tag tag-danger';\n      } else if (data.hot) {\n        modeVal.textContent = 'QUÁ NHIỆT';\n        modeVal.style.color = 'var(--danger)';\n        modeDesc.textContent = 'Cảnh báo >= 70°C';\n        btnBoost.classList.remove('active-mode');\n        btnAuto.classList.remove('active-mode');\n        activeBadge.textContent = 'Quá nhiệt';\n        activeBadge.className = 'tag tag-danger';\n      } else if (data.boost) {\n        modeVal.textContent = 'BOOST';\n        modeVal.style.color = 'var(--green)';\n        modeDesc.textContent = '100% trong 30s';\n        btnBoost.classList.add('active-mode');\n        btnAuto.classList.remove('active-mode');\n        activeBadge.textContent = 'Đang Boost';\n        activeBadge.className = 'tag tag-green';\n      } else {\n        modeVal.textContent = 'TỰ ĐỘNG';\n        modeVal.style.color = 'var(--green)';\n        modeDesc.textContent = 'Theo cảm biến';\n        btnBoost.classList.remove('active-mode');\n        btnAuto.classList.add('active-mode');\n        activeBadge.textContent = 'Tự Động';\n        activeBadge.className = 'tag tag-green';\n      }\n\n      if (isOnline && data.uptime !== undefined) {\n        const u = data.uptime;\n        const mins = Math.floor(u / 60);\n        const secs = u % 60;\n        $('uptimeVal').textContent = 'Uptime: ' + (mins > 0 ? mins + 'm ' : '') + secs + 's';\n      } else {\n        $('uptimeVal').textContent = 'Uptime: —';\n      }\n\n      renderChart(state.history || []);\n      lastEvents = state.events || [];\n      renderLogs(lastEvents);\n\n      btnBoost.disabled = !isOnline;\n      btnAuto.disabled = !isOnline;\n      $('btnVoice').disabled = !isOnline;\n\n    } catch (e) {\n      $('statusBadge').className = 'badge badge-offline';\n      $('statusText').textContent = 'Mất API';\n      $('btnBoost').disabled = true;\n      $('btnAuto').disabled = true;\n      $('btnVoice').disabled = true;\n      stopAlarmSound();\n    }\n  }\n\n  async function execCmd(c) {\n    initAudio();\n    const feedback = $('feedbackText');\n    feedback.textContent = 'Đang gửi lệnh ' + c + '...';\n\n    if (c === 'AUTO') {\n      $('btnAuto').classList.add('active-mode');\n      $('btnBoost').classList.remove('active-mode');\n      $('activeModeBadge').textContent = 'Tự Động';\n      $('activeModeBadge').className = 'tag tag-green';\n    } else if (c === 'BOOST') {\n      $('btnBoost').classList.add('active-mode');\n      $('btnAuto').classList.remove('active-mode');\n      $('activeModeBadge').textContent = 'Boost 30s';\n      $('activeModeBadge').className = 'tag tag-green';\n    }\n\n    try {\n      const res = await fetch('/cnc/command', {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({ command: c })\n      });\n      feedback.textContent = await res.text();\n      setTimeout(fetchState, 400);\n    } catch (e) {\n      feedback.textContent = 'Lỗi kết nối API!';\n    }\n  }\n\n  function renderChart(history) {\n    if (!history || history.length === 0) {\n      $('chartPolyline').setAttribute('points', '');\n      return;\n    }\n    const width = 500, height = 160, maxTemp = 100, minTemp = 0;\n    const points = history.map((val, idx) => {\n      const x = (idx * width) / Math.max(1, history.length - 1);\n      const clamped = Math.max(minTemp, Math.min(maxTemp, val));\n      const y = height - (clamped * (height - 20) / maxTemp) - 10;\n      return x.toFixed(1) + ',' + y.toFixed(1);\n    });\n    $('chartPolyline').setAttribute('points', points.join(' '));\n  }\n\n  function renderLogs(events) {\n    const list = $('logList');\n    $('logCount').textContent = events.length;\n    if (!events || events.length === 0) {\n      list.innerHTML = '<div style=\"color: var(--text-muted); font-style: italic; padding: 4px 0;\">Chưa ghi nhận sự kiện.</div>';\n      return;\n    }\n    list.innerHTML = events.slice(0, 15).map(item => {\n      const parts = item.split(' | ');\n      const time = parts[0] ? parts[0].substring(11, 19) : '';\n      const name = parts[1] || item;\n      let tagClass = 'tag-green';\n      if (name.includes('QUÁ NHIỆT') || name.includes('LỖI')) tagClass = 'tag-danger';\n      else if (name.includes('BOOST')) tagClass = 'tag-blue';\n\n      return `\n        <div class=\"log-item\">\n          <span><span class=\"tag ${tagClass}\">${name}</span></span>\n          <span style=\"color: #64748b; font-size: 10px;\">${time}</span>\n        </div>\n      `;\n    }).join('');\n  }\n\n  function startVoice() {\n    initAudio();\n    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;\n    if (!SR) {\n      $('feedbackText').textContent = 'Trình duyệt không hỗ trợ Web Speech API.';\n      return;\n    }\n    const rec = new SR();\n    rec.lang = 'vi-VN';\n    rec.interimResults = false;\n    rec.maxAlternatives = 1;\n\n    const btn = $('btnVoice');\n    btn.classList.add('listening');\n    $('feedbackText').textContent = 'Đang nghe... Nói \"Tăng quạt\" hoặc \"Tự động\"';\n\n    rec.onresult = function(e) {\n      btn.classList.remove('listening');\n      const text = e.results[0][0].transcript.toLowerCase();\n      $('feedbackText').textContent = 'Đã nghe: \"' + text + '\"';\n      if (text.includes('tăng') || text.includes('boost') || text.includes('quạt mạnh')) {\n        execCmd('BOOST');\n      } else if (text.includes('tự động') || text.includes('auto') || text.includes('bình thường')) {\n        execCmd('AUTO');\n      } else {\n        $('feedbackText').textContent = 'Chưa nhận dạng được: \"' + text + '\"';\n      }\n    };\n\n    rec.onerror = function() {\n      btn.classList.remove('listening');\n      $('feedbackText').textContent = 'Không nhận được giọng nói.';\n    };\n\n    rec.onend = function() { btn.classList.remove('listening'); };\n    try { rec.start(); } catch (err) { btn.classList.remove('listening'); }\n  }\n\n  fetchState();\n  setInterval(fetchState, 1000);\n</script>\n\n</body>\n</html>\n",
+    "output": "str"
+  },
+  {
+    "id": "get",
+    "type": "http in",
+    "z": "cnc34",
+    "name": "GET state",
+    "x": 120,
+    "y": 380,
+    "wires": [
+      [
+        "api"
+      ]
+    ],
+    "url": "/cnc/state",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "api",
+    "type": "function",
+    "z": "cnc34",
+    "name": "State API",
+    "x": 360,
+    "y": 380,
+    "wires": [
+      [
+        "resp"
+      ]
+    ],
+    "func": "msg.headers={\"Content-Type\":\"application/json\",\"Cache-Control\":\"no-store\"};msg.payload={data:flow.get(\"data\")||{},online:flow.get(\"status\")===\"online\"&&Date.now()-(flow.get(\"last\")||0)<8000,history:flow.get(\"history\")||[],events:flow.get(\"events\")||[]};return msg;",
+    "outputs": 1
+  },
+  {
+    "id": "post",
+    "type": "http in",
+    "z": "cnc34",
+    "name": "POST command",
+    "x": 120,
+    "y": 440,
+    "wires": [
+      [
+        "cmd"
+      ]
+    ],
+    "url": "/cnc/command",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cmd",
+    "type": "function",
+    "z": "cnc34",
+    "name": "Validate command",
+    "x": 360,
+    "y": 440,
+    "wires": [
+      [
+        "resp"
+      ],
+      [
+        "out"
+      ]
+    ],
+    "func": "let c=msg.payload&&msg.payload.command;if(c!==\"BOOST\"&&c!==\"AUTO\"){msg.statusCode=400;msg.payload=\"Lệnh không hợp lệ\";return [msg,null];}if(flow.get(\"status\")!==\"online\"||Date.now()-(flow.get(\"last\")||0)>=8000){msg.statusCode=409;msg.payload=\"Thiết bị offline\";return [msg,null];}msg.statusCode=202;msg.payload=\"Đã gửi lệnh \"+c+\"; kiểm tra telemetry xác nhận\";return [msg,{payload:c}];",
+    "outputs": 2
+  },
+  {
+    "id": "resp",
+    "type": "http response",
+    "z": "cnc34",
+    "name": "HTTP response",
+    "x": 680,
+    "y": 360,
+    "wires": [],
+    "statusCode": "",
+    "headers": {}
+  }
+]

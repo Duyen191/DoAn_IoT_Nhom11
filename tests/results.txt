@@ -1,0 +1,15 @@
+T1 PASS: 30 C -> PWM 0%, hot=0, fault=0
+T2 PASS: 35 C -> PWM 30%, hot=0, fault=0
+T3 PASS: 45 C -> PWM 60%, hot=0, fault=0
+T4 PASS: 55 C -> PWM 85%, hot=0, fault=0
+T5 PASS: 65 C -> PWM 100%, hot=0, fault=0
+T6 PASS: 70 C -> PWM 100%, hot=1, fault=0
+T7 PASS: 68 C -> PWM 100%, hot=1, fault=0
+T8 PASS: 65 C -> PWM 100%, hot=0, fault=0
+T9 PASS: 30 C -> PWM 100%, hot=0, fault=0
+T10 PASS: 30 C -> PWM 100%, hot=0, fault=1
+T11 PASS: 70 C -> PWM 100%, hot=1, fault=0
+T12 PASS: 34.9 C -> PWM 0%, hot=0, fault=0
+T13 PASS: 44.9 C -> PWM 30%, hot=0, fault=0
+T14 PASS: 54.9 C -> PWM 60%, hot=0, fault=0
+T15 PASS: 64.9 C -> PWM 85%, hot=0, fault=0
